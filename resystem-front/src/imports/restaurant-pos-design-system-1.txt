@@ -1,0 +1,385 @@
+I want you to generate a COMPLETE design system and full product UI in Figma using:
+
+Auto Layout
+
+Proper constraints
+
+Reusable components
+
+Variants
+
+Design tokens (color, spacing, typography)
+
+Organized pages and frames
+
+Proper naming conventions
+
+This is a professional SaaS Restaurant POS & Management System that starts as Local Network and scales to Multi-tenant SaaS.
+
+Do NOT generate a single page.
+Generate the entire product structure.
+
+📂 FIGMA FILE STRUCTURE (MANDATORY)
+
+Create pages in Figma exactly like this:
+
+🧩 Design System
+
+🌐 Marketing Website
+
+🧠 Admin Dashboard
+
+💻 Desktop POS App
+
+📱 Responsive Views
+
+Use proper section separation.
+
+🎨 DESIGN SYSTEM PAGE (FIRST PAGE)
+
+Create full UI Kit with:
+
+🎨 Design Tokens
+Colors
+
+Primary: Indigo / Deep Blue
+
+Accent: Cyan / Soft Purple
+
+Success: Soft Green
+
+Warning: Amber
+
+Danger: Soft Red
+
+Background Dark: #0f172a
+
+Surface Dark: #111827
+
+Card Dark: Slightly lighter than background
+
+Border subtle
+
+Define:
+
+Color styles
+
+Text styles
+
+Effect styles
+
+Grid styles
+
+🔤 Typography
+
+Font: Inter (or similar modern SaaS font)
+
+Create text styles:
+
+H1
+
+H2
+
+H3
+
+H4
+
+Body Large
+
+Body
+
+Small
+
+Caption
+
+Button text
+
+📏 Spacing System
+
+Create 4px base spacing system:
+4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64
+
+🧩 Components (With Variants)
+
+Create components with Variants:
+
+Buttons
+
+Primary
+
+Secondary
+
+Ghost
+
+Danger
+States:
+
+Default
+
+Hover
+
+Active
+
+Disabled
+
+Loading
+
+Inputs
+
+Default
+
+Focus
+
+Error
+
+Disabled
+With label + helper text
+
+Select Dropdown
+Date Picker
+Toggle Switch
+Checkbox
+Radio
+Badge (status variants)
+Toast Notification
+Modal
+Drawer
+Tabs
+Table Component
+Card Component
+KPI Card
+Chart Card
+Sidebar Component
+
+Expanded
+
+Collapsed
+
+Use Auto Layout in everything.
+
+🌐 MARKETING WEBSITE PAGE
+
+Design full website.
+
+Pages Required:
+
+Landing Page
+
+Features Page
+
+Pricing Page
+
+About Page
+
+Contact Page
+
+Login Page
+
+Register Page
+
+404 Page
+
+Landing Page Structure
+
+Hero Section
+
+Big headline
+
+Subheadline
+
+2 CTA buttons
+
+Dashboard mockup preview
+
+Features grid
+
+How it works (3 steps)
+
+POS Preview section
+
+Analytics preview section
+
+Pricing teaser
+
+Testimonials
+
+FAQ
+
+Footer
+
+Use:
+
+Subtle gradient backgrounds
+
+Glassmorphism hero card
+
+Smooth hover animations
+
+Modern SaaS look
+
+🧠 ADMIN DASHBOARD PAGE
+
+Create full multi-page SaaS dashboard.
+
+Use:
+
+Left Sidebar (collapsible)
+
+Topbar with search, notifications, profile
+
+Main content area (max width 1440)
+
+Required Screens (Separate Frames)
+
+Dashboard Overview
+
+Orders Management
+
+Products Management
+
+Categories
+
+Inventory
+
+Customers
+
+Employees
+
+Roles & Permissions (Matrix UI)
+
+Branches
+
+Reports & Analytics
+
+Settings
+
+Profile
+
+Notifications
+
+Empty State Example
+
+Loading State Example
+
+Dashboard Style
+
+Dark premium theme
+
+Elevated cards
+
+Smooth hover effect
+
+Table row highlight
+
+Animated sidebar concept
+
+Clean chart layouts
+
+Data dense but readable
+
+Make it look like:
+Stripe + Shopify + Linear
+
+Not generic.
+
+💻 DESKTOP POS APP PAGE
+
+Desktop-first.
+Touch optimized.
+
+Required Screens:
+
+Login Screen
+
+Start Shift Screen
+
+Main POS Screen
+
+Payment Modal
+
+Receipt Preview
+
+End Shift Summary
+
+Offline Mode State
+
+Printer & Devices Settings
+
+POS Layout
+
+Left: Categories vertical tabs
+Center: Product grid (large clickable cards)
+Right: Cart panel
+
+Cart includes:
+
+Item list
+
+Quantity controls
+
+Remove
+
+Discount
+
+Tax
+
+Total
+
+Big Pay button
+
+Topbar:
+
+Branch name
+
+Cashier
+
+Shift timer
+
+Time
+
+Add:
+
+Keyboard shortcut hints
+
+Large click areas
+
+Fast UX feel
+
+Clean contrast
+
+Micro interaction concept
+
+📱 RESPONSIVE PAGE
+
+Create:
+
+Tablet dashboard view
+
+Mobile dashboard view
+
+Mobile website view
+
+UX RULES
+
+Use Auto Layout everywhere
+
+Proper spacing consistency
+
+Reusable components only
+
+No detached random frames
+
+Everything scalable
+
+Multi-language ready layout
+
+Professional SaaS level quality
+
+2026 modern UI style
+
+IMPORTANT
+
+Do not stop after first dashboard.
+Continue until full system is designed.
+
+This must be a complete Figma product file ready for development handoff.

@@ -1,0 +1,45 @@
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/modal.tsx
+  2:10  error  'Button' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/sidebar.tsx
+  19:10  error  'useState' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/badge.tsx
+  46:17  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/button.tsx
+  58:18  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/form.tsx
+  160:3  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/navigation-menu.tsx
+  167:3  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/sidebar.tsx
+  611:26  error  Error: Cannot call impure function during render
+
+`Math.random` is an impure function. Calling an impure function can produce unstable results that update unpredictably when the component happens to re-render. (https://react.dev/reference/rules/components-and-hooks-must-be-pure#components-and-hooks-must-be-idempotent).
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/sidebar.tsx:611:26
+  609 |   // Random width between 50 to 90%.
+  610 |   const width = React.useMemo(() => {
+> 611 |     return `${Math.floor(Math.random() * 40) + 50}%`;
+      |                          ^^^^^^^^^^^^^ Cannot call impure function
+  612 |   }, []);
+  613 |
+  614 |   return (  react-hooks/purity
+  725:3   error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/components/ui/toggle.tsx
+  47:18  error  Fast refresh only works when a file only exports components. Use a new file to share constants or functions between components  react-refresh/only-export-components
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/pages/dashboard/orders.tsx
+  4:10  error  'Input' is defined but never used  @typescript-eslint/no-unused-vars
+
+/Users/abdlrhmn/Desktop/resystem-front/src/app/pages/pos/start-shift.tsx
+  5:17  error  'DollarSign' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 11 problems (11 errors, 0 warnings)
+
