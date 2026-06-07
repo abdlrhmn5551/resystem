@@ -121,7 +121,7 @@ export function DesignSystem() {
               <Badge variant="success">Success</Badge>
               <Badge variant="warning">Warning</Badge>
               <Badge variant="danger">Danger</Badge>
-              <Badge variant="accent">Accent</Badge>
+              <Badge variant="primary">Accent</Badge>
             </div>
           </Card>
         </section>

@@ -5,6 +5,7 @@ export interface Option {
     id: string;
     name: string;
     priceModifier: number;
+    ingredient_id?: string;
 }
 
 export interface OptionGroup {
@@ -20,6 +21,15 @@ export interface Discount {
     value: number;
 }
 
+export interface Ingredient {
+    id: string;
+    name: string;
+    unit: string;
+    current_stock: number;
+    min_stock_level: number;
+    quantity_used?: number;
+}
+
 export interface Product {
     id: string;
     restaurant_id?: string;
@@ -31,10 +41,12 @@ export interface Product {
     stock: number;
     status: 'active' | 'inactive';
     image?: string;
+    gallery?: string[];
     sold: number;
     optionGroups?: OptionGroup[];
     discount?: Discount;
     is_available?: boolean;
+    ingredients?: Ingredient[];
 }
 
 export interface Category {
@@ -153,6 +165,16 @@ export const api = {
             }
         },
         delete: async (id: string) => apiClient.delete(`/products/${id}`),
+        uploadImage: async (file: File) => {
+            const formData = new FormData();
+            formData.append('image', file);
+            const response = await apiClient.post('/products/upload-image', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data'
+                }
+            });
+            return response.data.data;
+        },
     },
     categories: {
         getAll: async () => {
@@ -235,8 +257,12 @@ export const api = {
             apiClient.post('/shifts/start', data).then(res => res.data.data),
         end: (data: { closing_cash: number }) =>
             apiClient.post('/shifts/end', data).then(res => res.data.data),
-        status: () =>
-            apiClient.get('/shifts/status').then(res => res.data.data),
+        current: () =>
+            apiClient.get('/shifts/current').then(res => res.data.data),
+        history: () =>
+            apiClient.get('/shifts/history').then(res => res.data.data),
+        dashboard: () =>
+            apiClient.get('/dashboard/shifts').then(res => res.data.data),
     },
     guest: {
         getProducts: async () => {
@@ -247,9 +273,52 @@ export const api = {
             const response = await apiClient.get('/guest/categories');
             return response.data.data;
         },
+        getOrder: async (id: string) => {
+            const response = await apiClient.get(`/guest/orders/${id}`);
+            return response.data.data;
+        },
         saveOrder: async (orderData: any) => {
             const response = await apiClient.post('/guest/orders', orderData);
             return response.data.data;
+        },
+        updateOrder: async (id: string, orderData: any) => {
+            const response = await apiClient.put(`/guest/orders/${id}`, orderData);
+            return response.data.data;
+        },
+        deleteOrder: async (id: string) => {
+            const response = await apiClient.delete(`/guest/orders/${id}`);
+            return response.data.data;
         }
+    },
+    ingredients: {
+        getAll: async () => {
+            const response = await apiClient.get('/ingredients');
+            return response.data.data;
+        },
+        create: async (data: Partial<Ingredient>) => {
+            const response = await apiClient.post('/ingredients', data);
+            return response.data.data;
+        },
+        update: async (id: string, data: Partial<Ingredient>) => {
+            const response = await apiClient.put(`/ingredients/${id}`, data);
+            return response.data.data;
+        },
+        delete: async (id: string) => apiClient.delete(`/ingredients/${id}`)
+    },
+    tables: {
+        getAll: async () => {
+            const response = await apiClient.get('/tables');
+            return response.data.data || response.data;
+        },
+        save: async (table: any) => {
+            if (table.id) {
+                const response = await apiClient.put(`/tables/${table.id}`, table);
+                return response.data.data;
+            } else {
+                const response = await apiClient.post('/tables', table);
+                return response.data.data;
+            }
+        },
+        delete: async (id: string) => apiClient.delete(`/tables/${id}`)
     }
 };

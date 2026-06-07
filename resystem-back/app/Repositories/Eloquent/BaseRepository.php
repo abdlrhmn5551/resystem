@@ -49,8 +49,8 @@ abstract class BaseRepository implements BaseRepositoryInterface
         return $model->delete();
     }
 
-    public function paginate(int $perPage = 15)
+    public function paginate(int $perPage = 15, array $relations = [])
     {
-        return $this->model->paginate($perPage);
+        return $this->model->with($relations)->paginate($perPage);
     }
 }

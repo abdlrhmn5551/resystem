@@ -50,19 +50,17 @@ class OrderController extends Controller
         return $this->success(new OrderResource($order));
     }
 
-    public function updateStatus(Request $request, string $id): JsonResponse
+    public function guestShow(string $id): JsonResponse
     {
-        $request->validate([
-            'status' => 'required|string|in:pending,preparing,ready,served,completed,cancelled'
-        ]);
-
-        $order = $this->orderService->updateStatus($id, $request->status);
-        return $this->success(new OrderResource($order), 'Order status updated');
+        // Unauthenticated access for guests who have the exact UUID
+        $order = \App\Models\Order::with(['items.product'])->findOrFail($id);
+        return $this->success(new OrderResource($order));
     }
+
 
     public function pendingOrders(Request $request): JsonResponse
     {
-        $orders = \App\Models\Order::with(['items.product', 'table'])
+        $orders = \App\Models\Order::with(['items.product.ingredients', 'table'])
             ->where('restaurant_id', auth()->user()->restaurant_id)
             ->where('status', 'pending')
             ->orderBy('created_at', 'asc')
@@ -84,16 +82,31 @@ class OrderController extends Controller
         return $this->success(new OrderResource($order), 'Order rejected');
     }
 
+    public function updateStatus(Request $request, string $id): JsonResponse
+    {
+        $request->validate(['status' => 'required|string|in:pending,accepted,preparing,ready,delivered,rejected']);
+        $order = $this->orderService->updateStatus($id, $request->status);
+        event(new \App\Events\OrderStatusUpdated($order));
+        return $this->success(new OrderResource($order), "Order status updated to {$request->status}");
+    }
+
     public function update(OrderRequest $request, string $id): JsonResponse
     {
         $order = \App\Models\Order::findOrFail($id);
         
+        if ($order->status !== 'pending') {
+            return $this->error('Order has already been accepted and cannot be modified', 403);
+        }
+
         if ($order->editable_until && now()->greaterThan($order->editable_until)) {
             return $this->error('Order can no longer be edited', 403);
         }
 
-        // Simplistic update for demonstration. A full update would recreate order items.
-        $order->update($request->only(['notes', 'type', 'table_number']));
+        if ($request->has('items')) {
+            $order = $this->orderService->updateOrder($id, $request->validated());
+        } else {
+            $order->update($request->only(['notes', 'type', 'table_number']));
+        }
         
         return $this->success(new OrderResource($order), 'Order updated successfully');
     }
@@ -102,11 +115,17 @@ class OrderController extends Controller
     {
         $order = \App\Models\Order::findOrFail($id);
         
+        if ($order->status !== 'pending') {
+            return $this->error('Order has already been accepted and cannot be deleted', 403);
+        }
+
         if ($order->editable_until && now()->greaterThan($order->editable_until)) {
             return $this->error('Order can no longer be deleted', 403);
         }
 
-        $order->delete();
+        $order = $this->orderService->updateStatus($id, 'cancelled');
+        event(new \App\Events\OrderStatusUpdated($order));
+
         return $this->success(null, 'Order deleted successfully');
     }
 }

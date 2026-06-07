@@ -16,6 +16,7 @@ class OrderItemResource extends JsonResource
             'price' => $this->price,
             'total' => $this->total,
             'product_options' => $this->product_options,
+            'notes' => $this->notes,
         ];
     }
 }

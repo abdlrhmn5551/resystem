@@ -22,7 +22,7 @@ class ProductService
 
     public function getAllProducts()
     {
-        return $this->productRepository->paginate();
+        return $this->productRepository->paginate(1000, ['options', 'ingredients', 'images', 'category']);
     }
 
     public function createProduct(array $data)
@@ -33,18 +33,36 @@ class ProductService
                 $data['slug'] = Str::slug($data['name']) . '-' . Str::random(5);
             }
 
-            $productData = collect($data)->except(['options', 'ingredients'])->toArray();
+            $productData = collect($data)->except(['options', 'optionGroups', 'ingredients', 'gallery'])->toArray();
             $product = $this->productRepository->create($productData);
 
-            // 2. Add Options
-            if (isset($data['options'])) {
-                foreach ($data['options'] as $option) {
-                    $this->optionRepository->create([
-                        'product_id' => $product->id,
-                        'restaurant_id' => $product->restaurant_id,
-                        'name' => $option['name'],
-                        'price' => $option['price'] ?? 0,
+            // 1.5 Add Images
+            if (isset($data['gallery']) && is_array($data['gallery'])) {
+                foreach ($data['gallery'] as $index => $url) {
+                    $product->images()->create([
+                        'url' => $url,
+                        'sort_order' => $index,
                     ]);
+                }
+            }
+
+            // 2. Add Options
+            if (isset($data['optionGroups'])) {
+                foreach ($data['optionGroups'] as $group) {
+                    if (isset($group['options']) && is_array($group['options'])) {
+                        foreach ($group['options'] as $option) {
+                            $this->optionRepository->create([
+                                'product_id' => $product->id,
+                                'restaurant_id' => $product->restaurant_id,
+                                'group_name' => $group['name'] ?? 'Modifiers',
+                                'is_required' => $group['required'] ?? false,
+                                'is_multi_select' => $group['multiSelect'] ?? true,
+                                'name' => $option['name'],
+                                'price' => $option['priceModifier'] ?? 0,
+                                'ingredient_id' => $option['ingredient_id'] ?? null,
+                            ]);
+                        }
+                    }
                 }
             }
 
@@ -60,7 +78,7 @@ class ProductService
                 $product->ingredients()->sync($syncData);
             }
 
-            return $product->load(['options', 'ingredients']);
+            return $product->load(['options', 'ingredients', 'images']);
         });
     }
 
@@ -71,23 +89,41 @@ class ProductService
                 $data['slug'] = Str::slug($data['name']) . '-' . Str::random(5);
             }
 
-            $productData = collect($data)->except(['options', 'ingredients'])->toArray();
+            $productData = collect($data)->except(['options', 'optionGroups', 'ingredients', 'gallery'])->toArray();
             $this->productRepository->update($id, $productData);
             $product = $this->productRepository->find($id);
 
-            // Update Options (Simpler approach: clear and re-add or sync)
-            if (isset($data['options'])) {
+            // Update Options
+            if (isset($data['optionGroups'])) {
                 $product->options()->delete();
-                foreach ($data['options'] as $option) {
-                    $this->optionRepository->create([
-                        'product_id' => $product->id,
-                        'restaurant_id' => $product->restaurant_id,
-                        'name' => $option['name'],
-                        'price' => $option['price'] ?? 0,
-                    ]);
+                foreach ($data['optionGroups'] as $group) {
+                    if (isset($group['options']) && is_array($group['options'])) {
+                        foreach ($group['options'] as $option) {
+                            $this->optionRepository->create([
+                                'product_id' => $product->id,
+                                'restaurant_id' => $product->restaurant_id,
+                                'group_name' => $group['name'] ?? 'Modifiers',
+                                'is_required' => $group['required'] ?? false,
+                                'is_multi_select' => $group['multiSelect'] ?? true,
+                                'name' => $option['name'],
+                                'price' => $option['priceModifier'] ?? 0,
+                                'ingredient_id' => $option['ingredient_id'] ?? null,
+                            ]);
+                        }
+                    }
                 }
             }
 
+            // Update Images
+            if (isset($data['gallery']) && is_array($data['gallery'])) {
+                $product->images()->delete();
+                foreach ($data['gallery'] as $index => $url) {
+                    $product->images()->create([
+                        'url' => $url,
+                        'sort_order' => $index,
+                    ]);
+                }
+            }
             // Update Ingredients
             if (isset($data['ingredients'])) {
                 $syncData = [];
@@ -100,7 +136,7 @@ class ProductService
                 $product->ingredients()->sync($syncData);
             }
 
-            return $product->load(['options', 'ingredients']);
+            return $product->load(['options', 'ingredients', 'images']);
         });
     }
 
@@ -111,6 +147,6 @@ class ProductService
 
     public function getProduct(string $id)
     {
-        return $this->productRepository->find($id)?->load(['options', 'ingredients']);
+        return $this->productRepository->find($id)?->load(['options', 'ingredients', 'images']);
     }
 }

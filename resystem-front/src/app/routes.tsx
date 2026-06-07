@@ -16,6 +16,7 @@ import { DashboardOverview } from './pages/dashboard/overview';
 import { Orders } from './pages/dashboard/orders';
 import { Products } from './pages/dashboard/products';
 import { Categories } from './pages/dashboard/categories';
+import { Inventory } from './pages/dashboard/inventory';
 import { Employees } from './pages/dashboard/employees';
 import { Roles } from './pages/dashboard/roles';
 import { Branches } from './pages/dashboard/branches';
@@ -23,6 +24,8 @@ import { Reports } from './pages/dashboard/reports';
 import { Settings } from './pages/dashboard/settings';
 import { Profile } from './pages/dashboard/profile';
 import { Notifications } from './pages/dashboard/notifications';
+import { Shifts } from './pages/dashboard/shifts';
+import { Tables } from './pages/dashboard/tables';
 import { GenericPage } from './pages/dashboard/generic-page';
 
 import { POSLogin } from './pages/pos/pos-login';
@@ -33,7 +36,7 @@ import { POSMain } from './pages/pos/pos-main';
 import { UserPOS as GuestMenu } from './pages/menu/guest-menu';
 
 import {
-  Boxes,
+  
   Users,
 } from 'lucide-react';
 
@@ -95,13 +98,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'inventory',
-        element: (
-          <GenericPage
-            title="Inventory Management"
-            description="Track stock levels and manage inventory"
-            icon={<Boxes className="w-16 h-16 text-[var(--primary)] mx-auto" />}
-          />
-        ),
+        Component: Inventory,
       },
       {
         path: 'customers',
@@ -128,6 +125,14 @@ export const router = createBrowserRouter([
       {
         path: 'reports',
         Component: Reports,
+      },
+      {
+        path: 'tables',
+        Component: Tables,
+      },
+      {
+        path: 'shifts',
+        Component: Shifts,
       },
       {
         path: 'settings',
@@ -166,6 +171,10 @@ export const router = createBrowserRouter([
   // Public Digital Menu
   {
     path: '/menu',
+    Component: GuestMenu,
+  },
+  {
+    path: '/menu/table/:tableId',
     Component: GuestMenu,
   },
 

@@ -58,4 +58,19 @@ class ProductController extends Controller
         }
         return $this->success(null, 'Product deleted successfully');
     }
+
+    public function uploadImage(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
+        ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $url = \Illuminate\Support\Facades\Storage::url($path);
+            return $this->success(['url' => $url], 'Image uploaded successfully');
+        }
+
+        return $this->error('No image provided', 400);
+    }
 }

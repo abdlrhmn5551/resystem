@@ -23,7 +23,7 @@ class OrderAccepted implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('restaurant.' . $this->order->restaurant_id),
+            new \Illuminate\Broadcasting\Channel('order.' . $this->order->id),
         ];
     }
 }

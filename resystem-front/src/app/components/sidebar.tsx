@@ -13,6 +13,7 @@ import {
   Settings,
   User,
   Bell,
+  History,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ export function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; 
       title: t('nav.system') || 'System',
       items: [
         { icon: BarChart3, label: t('nav.reports') || 'Reports', path: '/dashboard/reports' },
+        { icon: History, label: 'Shifts', path: '/dashboard/shifts' },
         { icon: Settings, label: t('nav.settings') || 'Settings', path: '/dashboard/settings' },
         { icon: User, label: t('nav.profile') || 'Profile', path: '/dashboard/profile' },
         { icon: Bell, label: t('nav.notifications') || 'Notifications', path: '/dashboard/notifications' },

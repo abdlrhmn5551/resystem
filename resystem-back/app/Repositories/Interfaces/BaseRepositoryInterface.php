@@ -17,5 +17,5 @@ interface BaseRepositoryInterface
 
     public function delete(string|int $id): bool;
 
-    public function paginate(int $perPage = 15);
+    public function paginate(int $perPage = 15, array $relations = []);
 }

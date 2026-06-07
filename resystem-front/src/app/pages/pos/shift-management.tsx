@@ -15,7 +15,7 @@ export function ShiftManagement() {
     useEffect(() => {
         const checkStatus = async () => {
             try {
-                const shift = await api.shifts.status();
+                const shift = await api.shifts.current();
                 if (shift) {
                     setIsShiftActive(true);
                     setFloatAmount(shift.opening_cash.toString());

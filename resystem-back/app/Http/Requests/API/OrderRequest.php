@@ -28,9 +28,11 @@ class OrderRequest extends FormRequest
 
             'restaurant_id' => 'nullable|exists:restaurants,id',
             'table_id' => 'nullable|exists:tables,id',
+            'table_number' => 'nullable|string',
             'notes' => 'nullable|string',
             'payment_method' => 'nullable|string|in:cash,card',
             'status' => 'nullable|string',
+            'source_type' => 'nullable|string|in:table_qr,pos_cashier',
         ];
     }
 }

@@ -91,7 +91,7 @@ export function Landing() {
             <div className="glass rounded-[3rem] p-4 border-white/10 shadow-2xl relative overflow-hidden">
               <div className="bg-[#0B0B0B] rounded-[2.5rem] p-8 md:p-12 min-h-[500px] flex items-center justify-center border border-white/5">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full max-w-4xl opacity-50">
-                  {[Zap, Shield, BarChart3, Users].map((Icon, i) => (
+                  {[Zap, Shield, BarChart3, Users].map((_, i) => (
                     <div key={i} className="aspect-square bg-white/5 rounded-3xl animate-pulse" />
                   ))}
                 </div>

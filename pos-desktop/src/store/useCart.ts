@@ -7,6 +7,9 @@ export interface Product {
     category: string;
     original_id?: string | number;
     options?: any;
+    notes?: string;
+    image?: string;
+    ingredients?: any[];
 }
 
 export interface CartItem extends Product {

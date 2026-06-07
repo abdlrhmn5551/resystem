@@ -20,6 +20,7 @@ class Order extends Model
         'table_id',
         'table_number',
         'user_id',
+        'shift_id',
         'order_number',
         'customer_name',
         'customer_phone',
@@ -30,6 +31,7 @@ class Order extends Model
         'type',
         'notes',
         'editable_until',
+        'source_type',
     ];
 
     public function restaurant(): BelongsTo

@@ -17,6 +17,7 @@ class OrderResource extends JsonResource
             'total_price' => $this->total_price,
             'type' => $this->type,
             'notes' => $this->notes,
+            'editable_until' => $this->editable_until,
             'user' => new UserResource($this->whenLoaded('user')),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
             'created_at' => $this->created_at,

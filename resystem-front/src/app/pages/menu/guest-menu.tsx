@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent } from '../../components/card';
 import { Button } from '../../components/button';
 import {
@@ -18,10 +18,11 @@ import {
 } from 'lucide-react';
 import { api, type Product, type Category, type Option } from '../../lib/api';
 import { toast } from 'sonner';
-import { Link } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { useLanguage } from '../../context/LanguageContext';
 import { ProductCustomizationModal } from '../../components/product-customization-modal';
 import { motion, AnimatePresence } from 'framer-motion';
+import { echo } from '../../../services/echo';
 
 interface CartItem extends Product {
     cartItemId: string;
@@ -41,7 +42,116 @@ export function UserPOS() {
     const [loading, setLoading] = useState(true);
     const [isProcessing, setIsProcessing] = useState(false);
 
+    const [activeOrder, setActiveOrder] = useState<any>(null);
+    const [timeRemaining, setTimeRemaining] = useState<number>(0);
+    const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+
     const [customizingProduct, setCustomizingProduct] = useState<Product | null>(null);
+    
+    const prevStatusRef = useRef<string | null>(null);
+    const [isConnected, setIsConnected] = useState(true);
+
+    // Timer for editable window
+    useEffect(() => {
+        let interval: number;
+        if (activeOrder && activeOrder.editable_until) {
+            interval = window.setInterval(() => {
+                const remaining = new Date(activeOrder.editable_until).getTime() - Date.now();
+                if (remaining <= 0) {
+                    setTimeRemaining(0);
+                    // Do not clear active order here, just lock edits
+                    window.clearInterval(interval);
+                } else {
+                    setTimeRemaining(Math.ceil(remaining / 1000));
+                }
+            }, 1000);
+        }
+        return () => window.clearInterval(interval);
+    }, [activeOrder]);
+
+    // Initial load from localStorage
+    useEffect(() => {
+        const savedOrderId = localStorage.getItem('resystem_active_order_id');
+        if (savedOrderId) {
+            api.guest.getOrder(savedOrderId).then(order => {
+                if (['delivered', 'cancelled', 'rejected'].includes(order.status)) {
+                    localStorage.removeItem('resystem_active_order_id');
+                } else {
+                    setActiveOrder({
+                        ...order,
+                        cartItems: order.items?.map((i: any) => ({
+                            id: i.product.id,
+                            name: i.product.name,
+                            category: i.product.category || 'Uncategorized',
+                            quantity: i.quantity,
+                            calculatedPrice: i.price,
+                            selectedOptions: i.product_options ? { modifiers: i.product_options } : {}
+                        })) || []
+                    });
+                }
+            }).catch(() => {
+                localStorage.removeItem('resystem_active_order_id');
+            });
+        }
+    }, []);
+
+    // WebSocket listener centralized
+    useEffect(() => {
+        if (!activeOrder?.id) return;
+
+        if (!prevStatusRef.current) prevStatusRef.current = activeOrder.status;
+
+        const channel = echo.channel(`order.${activeOrder.id}`);
+
+        const handleStatus = (status: string, message?: string) => {
+            if (prevStatusRef.current === status) return; // Prevent duplicate toasts
+            prevStatusRef.current = status;
+            
+            if (message) {
+                if (status === 'rejected' || status === 'cancelled') toast.error(message);
+                else toast.success(message);
+            }
+            
+            setActiveOrder((prev: any) => prev ? { ...prev, status } : null);
+
+            if (['delivered', 'cancelled', 'rejected'].includes(status)) {
+                localStorage.removeItem('resystem_active_order_id');
+            }
+        };
+
+        channel.listen('OrderAccepted', () => handleStatus('accepted', t('pos.order_accepted') || 'Order has been ACCEPTED by the host.'));
+        channel.listen('OrderRejected', () => handleStatus('rejected', t('pos.order_rejected') || 'Order has been REJECTED by the host.'));
+        
+        channel.listen('OrderStatusUpdated', (e: any) => {
+            let msg = '';
+            if (e.order.status === 'preparing') msg = 'Your order is now being prepared!';
+            if (e.order.status === 'ready') msg = 'Your order is ready!';
+            if (e.order.status === 'delivered') msg = 'Your order has been delivered. Enjoy!';
+            if (e.order.status === 'cancelled') msg = 'Your order was cancelled by the host.';
+            handleStatus(e.order.status, msg);
+        });
+
+        const pusher = (echo.connector as any).pusher;
+        if (pusher && pusher.connection) {
+            pusher.connection.bind('connected', () => setIsConnected(true));
+            pusher.connection.bind('unavailable', () => setIsConnected(false));
+            pusher.connection.bind('failed', () => setIsConnected(false));
+            pusher.connection.bind('disconnected', () => setIsConnected(false));
+        }
+
+        return () => {
+            channel.stopListening('OrderAccepted');
+            channel.stopListening('OrderRejected');
+            channel.stopListening('OrderStatusUpdated');
+            echo.leaveChannel(`order.${activeOrder.id}`);
+            if (pusher && pusher.connection) {
+                pusher.connection.unbind('connected');
+                pusher.connection.unbind('unavailable');
+                pusher.connection.unbind('failed');
+                pusher.connection.unbind('disconnected');
+            }
+        };
+    }, [activeOrder?.id, t]);
 
     useEffect(() => {
         loadData();
@@ -95,6 +205,8 @@ export function UserPOS() {
         setCart(prev => prev.filter(item => item.cartItemId !== cartItemId));
     };
 
+    const { tableId } = useParams();
+
     const executeOrder = async () => {
         if (cart.length === 0) return;
         setIsProcessing(true);
@@ -102,7 +214,9 @@ export function UserPOS() {
             const restaurantId = products[0]?.restaurant_id;
             const orderData = {
                 type: 'dine_in',
+                source_type: 'table_qr',
                 restaurant_id: restaurantId,
+                table_number: tableId,
                 total_amount: subtotal * 1.15,
                 tax_amount: subtotal * 0.15,
                 items: cart.map(item => ({
@@ -117,8 +231,23 @@ export function UserPOS() {
                 }))
             };
 
-            await api.guest.saveOrder(orderData);
-            toast.success(t('pos.order_success') || 'Order Transmission Successful. Host Synchronized.');
+            let order;
+            if (editingOrderId) {
+                order = await api.guest.updateOrder(editingOrderId, orderData);
+                toast.success('Order successfully updated.');
+                setEditingOrderId(null);
+            } else {
+                order = await api.guest.saveOrder(orderData);
+                toast.success(t('pos.order_success') || 'Order Transmission Successful. Host Synchronized.');
+            }
+            
+            // Set active order for editing window
+            setActiveOrder({
+                ...order,
+                cartItems: [...cart]
+            });
+            localStorage.setItem('resystem_active_order_id', order.id);
+            
             setCart([]);
             setIsCartOpen(false);
         } catch (error: any) {
@@ -126,6 +255,26 @@ export function UserPOS() {
         } finally {
             setIsProcessing(false);
         }
+    };
+
+    const handleCancelOrder = async () => {
+        if (!activeOrder) return;
+        try {
+            await api.guest.deleteOrder(activeOrder.id);
+            toast.success('Order cancelled successfully.');
+            setActiveOrder(null);
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'Failed to cancel order');
+        }
+    };
+
+    const handleEditOrder = () => {
+        if (!activeOrder) return;
+        setEditingOrderId(activeOrder.id);
+        setCart(activeOrder.cartItems || []);
+        setActiveOrder(null);
+        setIsCartOpen(true);
+        toast.success('You can now modify your cart. Submit to save changes.');
     };
 
     const filteredProducts = useMemo(() => {
@@ -201,12 +350,12 @@ export function UserPOS() {
                         />
                     </div>
 
-                    <div className="flex gap-2 md:gap-3 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
+                    <div className="sticky top-20 md:top-24 z-30 bg-[#0B0B0B]/80 backdrop-blur-xl py-4 flex gap-2 md:gap-3 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
                         {['All', ...categories.map(c => c.name)].map((cat) => (
                             <button
                                 key={cat}
                                 onClick={() => setActiveCategory(cat)}
-                                className={`h-12 md:h-14 px-6 md:px-8 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[9px] md:text-[10px] whitespace-nowrap transition-all border ${activeCategory === cat
+                                className={`h-12 md:h-14 px-6 md:px-8 rounded-xl md:rounded-2xl font-black uppercase tracking-widest text-[9px] md:text-[10px] whitespace-nowrap transition-all border shrink-0 ${activeCategory === cat
                                     ? 'bg-primary text-black border-primary shadow-xl shadow-primary/20 italic'
                                     : 'bg-white/5 border-white/5 text-neutral-500 hover:border-white/10 hover:text-white'
                                     }`}
@@ -258,8 +407,14 @@ export function UserPOS() {
                                 >
                                     <CardContent className="p-0 text-start flex flex-col">
                                         <div className="relative aspect-[4/3] bg-gradient-to-br from-white/10 to-transparent flex items-center justify-center overflow-hidden">
-                                            <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
-                                            <div className="text-6xl md:text-7xl group-hover:scale-125 transition-transform duration-700 select-none drop-shadow-2xl">🍽️</div>
+                                            {p.image ? (
+                                                <img src={p.image} alt={p.name} className="absolute inset-0 w-full h-full object-cover transform transition-transform group-hover:scale-110 duration-700" />
+                                            ) : (
+                                                <>
+                                                    <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-10" />
+                                                    <div className="text-6xl md:text-7xl group-hover:scale-125 transition-transform duration-700 select-none drop-shadow-2xl">🍽️</div>
+                                                </>
+                                            )}
                                             <div className={`absolute top-4 md:top-6 ${direction === 'rtl' ? 'left-4 md:left-6' : 'right-4 md:right-6'} flex flex-col gap-2 md:gap-3`}>
                                                 <div className="px-3 md:px-4 py-1.5 md:py-2 bg-black/60 backdrop-blur-xl rounded-xl md:rounded-2xl flex items-center gap-2 border border-white/10">
                                                     <Star className="w-3 md:w-3.5 h-3 md:h-3.5 text-primary fill-primary" />
@@ -430,7 +585,7 @@ export function UserPOS() {
                                     disabled={cart.length === 0 || isProcessing}
                                     onClick={executeOrder}
                                 >
-                                    {isProcessing ? 'SYNCHRONIZING...' : (t('pos.checkout') || 'EXECUTE TRANSACTION')}
+                                    {isProcessing ? 'SYNCHRONIZING...' : (editingOrderId ? 'UPDATE ORDER' : (t('pos.checkout') || 'EXECUTE TRANSACTION'))}
                                     {direction === 'rtl' ? <ChevronLeft className="w-5 md:w-6 h-5 md:h-6 mr-3" /> : <ChevronRight className="w-5 md:w-6 h-5 md:h-6 ml-3" />}
                                 </Button>
                                 <div className="flex items-center justify-center gap-2 md:gap-3">
@@ -454,7 +609,97 @@ export function UserPOS() {
             />
 
             {/* Floating Navigation Overlay */}
-            {!isCartOpen && totalItems > 0 && (
+            {!isCartOpen && activeOrder ? (
+                <div className="fixed bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 z-40 px-4 md:px-6 w-full max-w-lg">
+                    <motion.div
+                        initial={{ y: 100, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        transition={{ type: 'spring', damping: 20 }}
+                        className="bg-black/90 border border-white/10 backdrop-blur-3xl rounded-[2rem] p-6 shadow-2xl overflow-hidden relative"
+                    >
+                        {!isConnected && (
+                            <div className="absolute top-0 left-0 right-0 h-1 bg-red-500 animate-pulse" />
+                        )}
+                        <div className="flex justify-between items-start mb-6">
+                            <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                    <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-500 shadow-[0_0_8px_#10B981]' : 'bg-red-500'}`} />
+                                    <span className="text-[10px] font-black uppercase tracking-widest text-neutral-500">
+                                        {isConnected ? 'LIVE SYNC' : 'RECONNECTING...'}
+                                    </span>
+                                </div>
+                                <h4 className="font-black text-white uppercase tracking-tighter text-xl italic font-geist-mono">
+                                    {activeOrder.order_number || 'ORDER TRACKER'}
+                                </h4>
+                            </div>
+                            {activeOrder.status === 'pending' && timeRemaining > 0 && (
+                                <div className="bg-primary/10 text-primary px-3 py-1.5 rounded-xl border border-primary/20 font-geist-mono font-black italic text-lg tabular-nums">
+                                    {Math.floor(timeRemaining / 60)}:{(timeRemaining % 60).toString().padStart(2, '0')}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Professional Timeline */}
+                        <div className="relative mt-8 mb-6">
+                            <div className="absolute top-2 left-4 right-4 h-1 bg-white/5 rounded-full overflow-hidden">
+                                <div 
+                                    className="h-full bg-primary transition-all duration-1000 ease-out"
+                                    style={{ 
+                                        width: activeOrder.status === 'pending' ? '10%' : 
+                                               activeOrder.status === 'accepted' ? '30%' :
+                                               activeOrder.status === 'preparing' ? '50%' :
+                                               activeOrder.status === 'ready' ? '80%' :
+                                               activeOrder.status === 'delivered' ? '100%' : '0%'
+                                    }}
+                                />
+                            </div>
+                            
+                            <div className="relative flex justify-between px-2 mt-4">
+                                {['Pending', 'Accepted', 'Preparing', 'Ready', 'Delivered'].map((step, idx) => {
+                                    const statuses = ['pending', 'accepted', 'preparing', 'ready', 'delivered'];
+                                    const currentIdx = statuses.indexOf(activeOrder.status);
+                                    const isActive = idx <= currentIdx;
+                                    const isCurrent = idx === currentIdx;
+                                    
+                                    return (
+                                        <div key={step} className="flex flex-col items-center gap-2 w-12">
+                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-black transition-colors duration-500 absolute -top-5 ${
+                                                isActive ? 'border-primary' : 'border-white/10'
+                                            }`}>
+                                                {isActive && <div className="w-2.5 h-2.5 bg-primary rounded-full" />}
+                                            </div>
+                                            <span className={`text-[8px] font-black uppercase tracking-widest text-center ${
+                                                isCurrent ? 'text-primary' : isActive ? 'text-white' : 'text-neutral-600'
+                                            }`}>
+                                                {step}
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {activeOrder.status === 'pending' && timeRemaining > 0 && (
+                            <div className="flex gap-3 mt-6">
+                                <Button 
+                                    onClick={handleCancelOrder}
+                                    variant="ghost" 
+                                    className="flex-1 bg-white/5 hover:bg-red-500/10 hover:text-red-500 border border-white/5 rounded-2xl text-[10px] font-black uppercase tracking-widest italic"
+                                >
+                                    Cancel Order
+                                </Button>
+                                <Button 
+                                    onClick={handleEditOrder}
+                                    variant="primary" 
+                                    className="flex-1 rounded-2xl text-[10px] font-black uppercase tracking-widest italic"
+                                >
+                                    Modify Order
+                                </Button>
+                            </div>
+                        )}
+                    </motion.div>
+                </div>
+            ) : !isCartOpen && totalItems > 0 && (
                 <div className="fixed bottom-6 md:bottom-10 left-1/2 -translate-x-1/2 z-40 px-4 md:px-6 w-full max-w-lg">
                     <motion.div
                         initial={{ y: 100, opacity: 0 }}

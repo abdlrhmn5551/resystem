@@ -1,14 +1,12 @@
 import { useState, useMemo, useEffect } from 'react';
 import { type Product, type OptionGroup, type Option } from '../lib/api';
-import { Button } from './button';
-import { Badge } from './badge';
 import { X, Check } from 'lucide-react';
 
 interface ProductCustomizationModalProps {
     product: Product | null;
     isOpen: boolean;
     onClose: () => void;
-    onAddToCart: (product: Product, selectedOptions: Record<string, Option[]>, calculatedPrice: number) => void;
+    onAddToCart: (product: Product, selectedOptions: Record<string, Option[]>, calculatedPrice: number, notes: string) => void;
     direction: 'ltr' | 'rtl';
     t: (key: string) => string;
 }
@@ -16,6 +14,7 @@ interface ProductCustomizationModalProps {
 export function ProductCustomizationModal({ product, isOpen, onClose, onAddToCart, direction, t }: ProductCustomizationModalProps) {
     // Store selected options categorized by group ID
     const [selectedOptions, setSelectedOptions] = useState<Record<string, Option[]>>({});
+    const [notes, setNotes] = useState('');
 
     // Reset selections when product changes
     useEffect(() => {
@@ -29,6 +28,7 @@ export function ProductCustomizationModal({ product, isOpen, onClose, onAddToCar
                 }
             });
             setSelectedOptions(initialSelections);
+            setNotes('');
         }
     }, [product]);
 
@@ -92,7 +92,7 @@ export function ProductCustomizationModal({ product, isOpen, onClose, onAddToCar
 
     const handleAddToCart = () => {
         if (product && isFormValid) {
-            onAddToCart(product, selectedOptions, calculatedPrice);
+            onAddToCart(product, selectedOptions, calculatedPrice, notes);
             onClose();
         }
     };
@@ -100,83 +100,115 @@ export function ProductCustomizationModal({ product, isOpen, onClose, onAddToCar
     if (!isOpen || !product) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-            <div className={`relative w-full max-w-2xl bg-[var(--background)] rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200 ${direction === 'rtl' ? 'text-right' : 'text-left'}`}>
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 lg:p-6 animate-in fade-in duration-200">
+            <div className="absolute inset-0 bg-black/80 backdrop-blur-md" onClick={onClose} />
+            <div 
+                className={`relative w-full max-w-3xl bg-[#0A0A0A] rounded-[2.5rem] shadow-[0_0_80px_rgba(255,122,0,0.15)] overflow-hidden flex flex-col max-h-[90vh] border border-white/10 animate-in zoom-in-95 slide-in-from-bottom-4 duration-300 ${direction === 'rtl' ? 'text-right' : 'text-left'}`}
+            >
+                {/* Header Background Glow */}
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[80%] h-[200px] bg-gradient-to-b from-primary/20 via-purple-500/10 to-transparent blur-3xl pointer-events-none" />
 
                 {/* Header */}
-                <div className="p-6 border-b border-[var(--border)] relative bg-[var(--card)]">
-                    <Button variant="ghost" size="sm" onClick={onClose} className={`absolute top-6 ${direction === 'rtl' ? 'left-6' : 'right-6'} rounded-full w-10 h-10 p-0 bg-[var(--muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]`}>
-                        <X className="w-5 h-5" />
-                    </Button>
+                <div className="p-8 pb-6 border-b border-white/5 relative z-10">
+                    <button onClick={onClose} className={`absolute top-8 ${direction === 'rtl' ? 'left-8' : 'right-8'} rounded-2xl w-12 h-12 flex items-center justify-center bg-white/5 hover:bg-rose-500/20 text-neutral-400 hover:text-rose-500 transition-colors border border-white/5 hover:border-rose-500/30`}>
+                        <X className="w-6 h-6" />
+                    </button>
 
-                    <div className="pr-12">
-                        <h2 className="text-2xl font-black mb-2">{product.name}</h2>
-                        <div className="flex items-center gap-3">
-                            <span className={`text-xl font-bold ${product.discount ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}`}>
+                    <div className="pr-16">
+                        <h2 className="text-3xl font-black mb-3 text-white tracking-tight">{product.name}</h2>
+                        <div className="flex items-center gap-4">
+                            <span className="text-2xl font-black text-primary drop-shadow-[0_0_15px_rgba(255,122,0,0.5)]">
                                 ${calculatedPrice.toFixed(2)}
                             </span>
                             {product.discount && (
-                                <span className="text-sm font-bold text-[var(--muted-foreground)] line-through">
+                                <span className="text-lg font-bold text-neutral-500 line-through decoration-rose-500/50">
                                     ${product.price.toFixed(2)}
                                 </span>
                             )}
                         </div>
 
                         {product.discount && (
-                            <Badge variant="success" className="mt-2 bg-[var(--success)]/10 text-[var(--success)] border-none">
+                            <div className="mt-4 inline-flex px-3 py-1.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-xl text-xs font-black uppercase tracking-widest">
                                 {product.discount.type === 'percentage' ? `${product.discount.value}% OFF` : `$${product.discount.value.toFixed(2)} OFF`}
-                            </Badge>
+                            </div>
                         )}
                     </div>
                 </div>
 
-                {/* Option Groups */}
-                <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-[var(--background)]">
-                    {!product.optionGroups || product.optionGroups.length === 0 ? (
-                        <div className="py-8 text-center text-[var(--muted-foreground)]">
-                            {t('pos.no_customizations') || 'No customizations available for this item.'}
+                {/* Option Groups & Ingredients */}
+                <div className="flex-1 overflow-y-auto p-8 space-y-10 no-scrollbar relative z-10">
+                    {product.ingredients && product.ingredients.length > 0 && (
+                        <div className="space-y-4">
+                            <div>
+                                <h3 className="text-xl font-black text-white">{t('pos.ingredients') || 'Included Ingredients'}</h3>
+                                <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest mt-1">
+                                    {t('pos.standard_recipe') || 'Standard Recipe'}
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {product.ingredients.map((ing, idx) => (
+                                    <div key={idx} className="px-4 py-2 bg-white/5 border border-white/10 rounded-xl text-sm font-bold text-neutral-300">
+                                        {ing.name}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {(!product.optionGroups || product.optionGroups.length === 0) && (!product.ingredients || product.ingredients.length === 0) ? (
+                        <div className="py-12 flex flex-col items-center justify-center text-center">
+                            <div className="w-20 h-20 bg-white/5 rounded-3xl flex items-center justify-center mb-4">
+                                <span className="text-4xl opacity-50">🍽️</span>
+                            </div>
+                            <h3 className="text-lg font-black text-white mb-2">No Customizations</h3>
+                            <p className="text-neutral-500 font-medium max-w-sm">{t('pos.no_customizations') || 'This item is perfect exactly as it is.'}</p>
                         </div>
                     ) : (
-                        product.optionGroups.map((group) => (
-                            <div key={group.id} className="space-y-4">
-                                <div className={`flex items-center justify-between ${direction === 'rtl' ? 'flex-row-reverse' : ''}`}>
-                                    <h3 className="text-lg font-bold">{group.name}</h3>
-                                    <Badge variant={group.required ? 'warning' : 'default'} className="uppercase text-[10px] font-bold tracking-wider">
+                        product.optionGroups?.map((group) => (
+                            <div key={group.id} className="space-y-5">
+                                <div className={`flex items-end justify-between ${direction === 'rtl' ? 'flex-row-reverse' : ''}`}>
+                                    <div>
+                                        <h3 className="text-xl font-black text-white">{group.name}</h3>
+                                        <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest mt-1">
+                                            {group.multiSelect ? 'Select Multiple' : 'Select One'}
+                                        </p>
+                                    </div>
+                                    <div className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest ${group.required ? 'bg-primary/20 text-primary border border-primary/30' : 'bg-white/10 text-neutral-400 border border-white/5'}`}>
                                         {group.required ? (t('pos.required') || 'Required') : (t('pos.optional') || 'Optional')}
-                                    </Badge>
+                                    </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {group.options.map((option) => {
                                         const isSelected = (selectedOptions[group.id] || []).some(o => o.id === option.id);
                                         return (
                                             <button
                                                 key={option.id}
                                                 onClick={() => handleOptionToggle(group, option)}
-                                                className={`flex items-center justify-between p-4 rounded-xl border-2 transition-all text-start w-full ${direction === 'rtl' ? 'flex-row-reverse' : ''} ${isSelected
-                                                        ? 'border-[var(--primary)] bg-[var(--primary)]/5'
-                                                        : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)]/30'
+                                                className={`relative flex items-center justify-between p-5 rounded-2xl border-2 transition-all text-start w-full group overflow-hidden ${direction === 'rtl' ? 'flex-row-reverse' : ''} ${isSelected
+                                                        ? 'border-primary bg-primary/10 shadow-[0_0_30px_rgba(255,122,0,0.2)]'
+                                                        : 'border-white/5 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/20'
                                                     }`}
                                             >
-                                                <div className={`flex items-center gap-3 ${direction === 'rtl' ? 'flex-row-reverse' : ''}`}>
-                                                    <div className={`w-5 h-5 rounded flex items-center justify-center border-2 transition-all ${group.multiSelect ? 'rounded-md' : 'rounded-full'} ${isSelected
-                                                            ? 'border-[var(--primary)] bg-[var(--primary)] text-white'
-                                                            : 'border-[var(--muted-foreground)]/30 bg-transparent'
-                                                        }`}>
-                                                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                                                    </div>
-                                                    <span className={`font-semibold ${isSelected ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}`}>{option.name}</span>
-                                                </div>
-                                                {option.priceModifier > 0 && (
-                                                    <span className={`font-bold text-sm ${isSelected ? 'text-[var(--primary)]' : 'text-[var(--muted-foreground)]'}`}>
-                                                        +${option.priceModifier.toFixed(2)}
-                                                    </span>
+                                                {/* Purple Glow on hover */}
+                                                {!isSelected && (
+                                                    <div className="absolute inset-0 bg-gradient-to-r from-purple-500/0 via-purple-500/0 to-purple-500/0 group-hover:from-purple-500/5 group-hover:via-purple-500/10 group-hover:to-transparent transition-all duration-500 pointer-events-none" />
                                                 )}
-                                                {option.priceModifier < 0 && (
-                                                    <span className={`font-bold text-sm ${isSelected ? 'text-[var(--success)]' : 'text-[var(--muted-foreground)]'}`}>
-                                                        -${Math.abs(option.priceModifier).toFixed(2)}
-                                                    </span>
+
+                                                <div className={`flex items-center gap-4 relative z-10 ${direction === 'rtl' ? 'flex-row-reverse' : ''}`}>
+                                                    <div className={`w-7 h-7 flex items-center justify-center border-2 transition-all ${group.multiSelect ? 'rounded-lg' : 'rounded-full'} ${isSelected
+                                                            ? 'border-primary bg-primary text-white scale-110'
+                                                            : 'border-neutral-600 bg-black/50 group-hover:border-neutral-400'
+                                                        }`}>
+                                                        {isSelected && <Check className="w-4 h-4 stroke-[4]" />}
+                                                    </div>
+                                                    <span className={`font-bold text-base ${isSelected ? 'text-white' : 'text-neutral-400 group-hover:text-neutral-200'}`}>{option.name}</span>
+                                                </div>
+                                                
+                                                {option.priceModifier !== 0 && (
+                                                    <div className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-black tabular-nums ${isSelected ? 'bg-primary/20 text-primary' : 'bg-white/10 text-neutral-400 group-hover:bg-white/20'}`}>
+                                                        {option.priceModifier > 0 ? '+' : ''}{option.priceModifier.toFixed(2)}
+                                                    </div>
                                                 )}
                                             </button>
                                         )
@@ -185,19 +217,35 @@ export function ProductCustomizationModal({ product, isOpen, onClose, onAddToCar
                             </div>
                         ))
                     )}
+                    
+                    <div className="space-y-3 pt-4 border-t border-white/5">
+                        <label className="text-sm font-black text-white uppercase tracking-widest">{t('pos.special_instructions') || 'Special Instructions'}</label>
+                        <textarea
+                            value={notes}
+                            onChange={(e) => setNotes(e.target.value)}
+                            placeholder={t('pos.notes_placeholder') || 'e.g. No onions, extra crispy, allergy info...'}
+                            className={`w-full h-24 bg-white/5 border border-white/10 rounded-2xl p-4 text-white text-sm font-medium focus:border-primary/50 outline-none resize-none transition-colors ${direction === 'rtl' ? 'text-right' : 'text-left'}`}
+                        />
+                    </div>
                 </div>
 
                 {/* Footer */}
-                <div className="p-6 border-t border-[var(--border)] bg-[var(--card)]">
-                    <Button
-                        variant="primary"
-                        size="lg"
-                        className="w-full h-14 text-lg font-black rounded-xl shadow-lg shadow-[var(--primary)]/20"
+                <div className="p-8 border-t border-white/5 relative bg-[#050505] z-10">
+                    <button
                         disabled={!isFormValid}
                         onClick={handleAddToCart}
+                        className={`w-full h-16 rounded-2xl flex items-center justify-between px-8 transition-all ${isFormValid 
+                            ? 'bg-gradient-to-r from-primary to-[#ff9500] hover:to-[#ffaa33] text-white shadow-[0_15px_40px_rgba(255,122,0,0.4)] hover:-translate-y-1' 
+                            : 'bg-white/5 text-neutral-500 cursor-not-allowed border border-white/5'}`}
                     >
-                        {t('pos.add_base')} • ${calculatedPrice.toFixed(2)}
-                    </Button>
+                        <span className="text-xl font-black tracking-wide uppercase">
+                            {isFormValid ? (t('pos.add_to_order') || 'Add to Order') : 'Select Required'}
+                        </span>
+                        <div className={`flex items-center gap-3 ${!isFormValid && 'opacity-50'}`}>
+                            <span className="text-sm font-bold opacity-80 uppercase tracking-widest">Total</span>
+                            <span className="text-2xl font-black tabular-nums">${calculatedPrice.toFixed(2)}</span>
+                        </div>
+                    </button>
                 </div>
             </div>
         </div>

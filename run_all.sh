@@ -10,7 +10,7 @@ ROOT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cleanup() {
     echo ""
     echo "🛑 Stopping all services..."
-    kill $BACKEND_PID $DASHBOARD_PID $POS_PID
+    kill $BACKEND_PID $REVERB_PID $DASHBOARD_PID $POS_PID
     exit
 }
 trap cleanup SIGINT
@@ -18,10 +18,15 @@ trap cleanup SIGINT
 # 1. Start Backend
 echo "📦 Preparing Backend..."
 cd "$ROOT_DIR/resystem-back"
-php artisan migrate:fresh --seed > /dev/null 2>&1
+php artisan migrate > /dev/null 2>&1
 php artisan serve --host=0.0.0.0 --port=8000 &
 BACKEND_PID=$!
 echo "✅ Backend started on http://$(ipconfig getifaddr en0):8000 (accessible on local network)"
+
+echo "📡 Starting WebSockets (Reverb)..."
+php artisan reverb:start --host=0.0.0.0 --port=8080 &
+REVERB_PID=$!
+echo "✅ Reverb started on port 8080"
 
 # 2. Start Dashboard
 echo "💻 Starting Dashboard..."

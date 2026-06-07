@@ -72,19 +72,20 @@ class CashDrawerController extends Controller
             'reason' => 'required|string|max:255',
         ]);
 
-        $drawer = CashDrawer::where('cashier_id', auth()->id())
-            ->where('status', 'open')
-            ->first();
+        return DB::transaction(function () use ($request) {
+            $drawer = CashDrawer::where('cashier_id', auth()->id())
+                ->where('status', 'open')
+                ->lockForUpdate()
+                ->first();
 
-        if (!$drawer) {
-            return $this->error('No active cash drawer found', 400);
-        }
+            if (!$drawer) {
+                return $this->error('No active cash drawer found', 400);
+            }
 
-        if ($drawer->current_balance < $request->amount) {
-            return $this->error('Insufficient funds in the cash drawer', 400);
-        }
+            if ($drawer->current_balance < $request->amount) {
+                return $this->error('Insufficient funds in the cash drawer', 400);
+            }
 
-        DB::transaction(function () use ($request, $drawer) {
             CashTransaction::create([
                 'cash_drawer_id' => $drawer->id,
                 'type' => 'withdraw',
@@ -93,8 +94,8 @@ class CashDrawerController extends Controller
             ]);
 
             $drawer->decrement('current_balance', $request->amount);
-        });
 
-        return $this->success(null, 'Cash withdrawn successfully');
+            return $this->success(null, 'Cash withdrawn successfully');
+        });
     }
 }

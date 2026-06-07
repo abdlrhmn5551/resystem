@@ -3,6 +3,7 @@ export interface Option {
     id: string;
     name: string;
     priceModifier: number;
+    ingredient_id?: string;
 }
 
 export interface OptionGroup {
@@ -29,6 +30,7 @@ export interface Product {
     sold: number;
     optionGroups?: OptionGroup[];
     discount?: Discount;
+    ingredients?: any[];
 }
 
 export interface Category {

@@ -15,11 +15,17 @@ class Shift extends Model
     protected $fillable = [
         'restaurant_id',
         'user_id',
+        'branch_id',
         'start_time',
         'end_time',
         'opening_cash',
-        'closing_cash',
+        'cash_sales',
+        'card_sales',
+        'withdrawals_total',
         'expected_cash',
+        'closing_cash',
+        'difference',
+        'total_orders',
         'notes',
         'status',
     ];

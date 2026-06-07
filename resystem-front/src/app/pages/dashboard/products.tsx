@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react';
 import { Card, CardContent } from '../../components/card';
 import { Badge } from '../../components/badge';
 import { Button } from '../../components/button';
-import { Search, Plus, Edit, Trash2, Save, X, Image as ImageIcon, Layers, Package, LayoutGrid, List } from 'lucide-react';
-import { api, type Product, type Category } from '../../lib/api';
+import { Search, Plus, Edit, Trash2, Save, X, Image as ImageIcon, Layers, Package, LayoutGrid, List, Check } from 'lucide-react';
+import { api, type Product, type Category, type Ingredient } from '../../lib/api';
 import { toast } from 'sonner';
 import { useLanguage } from '../../context/LanguageContext';
 import {
@@ -23,9 +23,14 @@ export function Products() {
   const { t, direction } = useLanguage();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [availableIngredients, setAvailableIngredients] = useState<Ingredient[]>([]);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<Product>>({});
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [galleryImages, setGalleryImages] = useState<File[]>([]);
+  const [newIngredientId, setNewIngredientId] = useState('');
+  const [newIngredientQty, setNewIngredientQty] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
@@ -35,12 +40,14 @@ export function Products() {
 
   const loadData = async () => {
     try {
-      const [productsData, categoriesData] = await Promise.all([
+      const [productsData, categoriesData, ingredientsData] = await Promise.all([
         api.products.getAll(),
         api.categories.getAll(),
+        api.ingredients.getAll(),
       ]);
       setProducts(productsData);
       setCategories(categoriesData);
+      setAvailableIngredients(ingredientsData);
     } catch (error) {
       toast.error('Failed to load products');
     } finally {
@@ -52,19 +59,40 @@ export function Products() {
     if (!editForm.name || !editForm.price || !editForm.category_id) {
       return toast.error('Please fill in all required fields');
     }
+    
+    const toastId = toast.loading(editForm.id ? 'Updating product...' : 'Creating product...');
+
     try {
+      let imageUrl = editForm.image;
+      if (selectedImage) {
+          const uploadRes = await api.products.uploadImage(selectedImage);
+          imageUrl = uploadRes.url;
+      }
+
+      let galleryUrls = editForm.gallery || [];
+      if (galleryImages.length > 0) {
+          const uploadPromises = galleryImages.map(file => api.products.uploadImage(file));
+          const uploadResults = await Promise.all(uploadPromises);
+          galleryUrls = [...galleryUrls, ...uploadResults.map(res => res.url)];
+      }
+
       await api.products.save({
         ...editForm,
+        image: imageUrl,
+        gallery: galleryUrls,
         stock: Number(editForm.stock) || 0,
         price: Number(editForm.price) || 0,
         is_available: (editForm.status || 'active') === 'active',
       } as any);
-      toast.success(editForm.id ? 'Product updated' : 'Product created');
+      
+      toast.success(editForm.id ? 'Product updated' : 'Product created', { id: toastId });
       setIsEditing(null);
       setEditForm({});
+      setSelectedImage(null);
+      setGalleryImages([]);
       loadData();
     } catch (error: any) {
-      toast.error(error.response?.data?.message || 'Failed to save product');
+      toast.error(error.response?.data?.message || 'Failed to save product', { id: toastId });
     }
   };
 
@@ -135,7 +163,7 @@ export function Products() {
                       {isEditing === 'new' ? 'Create New' : 'Edit Existing'} <span className="italic text-neutral-600">Product</span>
                     </h2>
                   </div>
-                  <Button variant="ghost" size="icon" onClick={() => setIsEditing(null)} className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl border border-white/5 hover:bg-white/5">
+                  <Button variant="ghost" size="icon" onClick={() => { setIsEditing(null); setSelectedImage(null); setGalleryImages([]); }} className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl lg:rounded-2xl border border-white/5 hover:bg-white/5">
                     <X className="w-5 h-5 lg:w-6 lg:h-6" />
                   </Button>
                 </div>
@@ -191,6 +219,62 @@ export function Products() {
 
                   <div className="space-y-6 lg:space-y-8">
                     <div className="space-y-3">
+                      <label className="text-[8px] lg:text-[10px] font-black uppercase tracking-widest text-neutral-600 ml-1">Product Photo</label>
+                      <div className="relative flex flex-col items-center justify-center w-full h-40 lg:h-48 border-2 border-dashed border-white/10 rounded-xl lg:rounded-2xl bg-black/40 hover:bg-black/60 transition-colors overflow-hidden group">
+                         {selectedImage || editForm.image ? (
+                             <img src={selectedImage ? URL.createObjectURL(selectedImage) : editForm.image} alt="Preview" className="w-full h-full object-cover" />
+                         ) : (
+                             <div className="flex flex-col items-center text-neutral-600 group-hover:text-primary transition-colors">
+                                 <ImageIcon className="w-8 h-8 lg:w-10 lg:h-10 mb-2" />
+                                 <span className="text-[10px] font-black uppercase tracking-widest italic">Upload Photo</span>
+                             </div>
+                         )}
+                         <input type="file" accept="image/*" className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={(e) => {
+                             if (e.target.files && e.target.files[0]) {
+                                 setSelectedImage(e.target.files[0]);
+                             }
+                         }} />
+                      </div>
+                    </div>
+                    <div className="space-y-3 mt-6">
+                      <label className="text-[8px] lg:text-[10px] font-black uppercase tracking-widest text-neutral-600 ml-1">Gallery Photos</label>
+                      <div className="grid grid-cols-3 gap-3">
+                         {editForm.gallery?.map((url, idx) => (
+                             <div key={`exist-${idx}`} className="relative aspect-square rounded-xl overflow-hidden group border border-white/10 bg-black/40">
+                                 <img src={url} alt={`Gallery ${idx}`} className="w-full h-full object-cover" />
+                                 <button type="button" onClick={() => {
+                                     const newGallery = [...(editForm.gallery || [])];
+                                     newGallery.splice(idx, 1);
+                                     setEditForm({...editForm, gallery: newGallery});
+                                 }} className="absolute top-1 right-1 bg-black/60 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-rose-500">
+                                     <X className="w-3 h-3 text-white" />
+                                 </button>
+                             </div>
+                         ))}
+                         {galleryImages.map((file, idx) => (
+                             <div key={`new-${idx}`} className="relative aspect-square rounded-xl overflow-hidden group border border-primary/30 bg-black/40">
+                                 <img src={URL.createObjectURL(file)} alt={`New Gallery ${idx}`} className="w-full h-full object-cover opacity-80" />
+                                 <button type="button" onClick={() => {
+                                     const newFiles = [...galleryImages];
+                                     newFiles.splice(idx, 1);
+                                     setGalleryImages(newFiles);
+                                 }} className="absolute top-1 right-1 bg-black/60 p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-rose-500">
+                                     <X className="w-3 h-3 text-white" />
+                                 </button>
+                             </div>
+                         ))}
+                         <div className="relative flex flex-col items-center justify-center aspect-square border-2 border-dashed border-white/10 rounded-xl bg-black/40 hover:bg-black/60 transition-colors group">
+                             <Plus className="w-6 h-6 text-neutral-600 group-hover:text-primary transition-colors" />
+                             <input type="file" accept="image/*" multiple className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onChange={(e) => {
+                                 if (e.target.files && e.target.files.length > 0) {
+                                     setGalleryImages([...galleryImages, ...Array.from(e.target.files)]);
+                                 }
+                             }} />
+                         </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
                       <label className="text-[8px] lg:text-[10px] font-black uppercase tracking-widest text-neutral-600 ml-1">Price (USD)</label>
                       <div className="relative">
                         <input
@@ -215,11 +299,223 @@ export function Products() {
                         placeholder="99"
                       />
                     </div>
+                    
+                    {/* Base Ingredients / Recipe Section */}
+                    <div className="space-y-4 pt-4 border-t border-white/10">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Base Ingredients / Recipe</label>
+                      </div>
+                      
+                      {/* Current Ingredients List */}
+                      <div className="space-y-2">
+                        {editForm.ingredients?.map((ing, idx) => {
+                          const fullIng = availableIngredients.find(i => i.id === ing.id);
+                          return (
+                            <div key={idx} className="flex items-center justify-between bg-black/30 border border-white/5 p-3 rounded-xl group">
+                              <div>
+                                <div className="text-sm font-bold text-white">{fullIng?.name || 'Unknown Ingredient'}</div>
+                                <div className="text-[10px] text-neutral-500 uppercase tracking-widest">{ing.quantity_used} {fullIng?.unit}</div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const newIngs = [...(editForm.ingredients || [])];
+                                  newIngs.splice(idx, 1);
+                                  setEditForm({ ...editForm, ingredients: newIngs });
+                                }}
+                                className="text-neutral-600 hover:text-rose-500 transition-colors p-1"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Add New Ingredient */}
+                      <div className="flex items-end gap-2">
+                        <div className="flex-1 space-y-2">
+                          <label className="text-[8px] font-black uppercase tracking-widest text-neutral-600">Select Base Ingredient</label>
+                          <select
+                            value={newIngredientId}
+                            onChange={(e) => setNewIngredientId(e.target.value)}
+                            className="w-full h-12 px-4 bg-black/40 border-2 border-transparent rounded-xl text-sm font-bold text-white focus:border-primary/50 outline-none"
+                          >
+                            <option value="">Select...</option>
+                            {availableIngredients.filter(ai => !editForm.ingredients?.some(ei => ei.id === ai.id)).map(ing => (
+                              <option key={ing.id} value={ing.id}>{ing.name} ({ing.unit})</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="w-24 space-y-2">
+                          <label className="text-[8px] font-black uppercase tracking-widest text-neutral-600">Qty</label>
+                          <input
+                            type="number"
+                            value={newIngredientQty}
+                            onChange={(e) => setNewIngredientQty(e.target.value)}
+                            className="w-full h-12 px-3 bg-black/40 border-2 border-transparent rounded-xl text-sm font-bold text-white focus:border-primary/50 outline-none tabular-nums"
+                            placeholder="0"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            if (newIngredientId && newIngredientQty) {
+                              setEditForm({
+                                ...editForm,
+                                ingredients: [
+                                  ...(editForm.ingredients || []),
+                                  { id: newIngredientId, quantity_used: Number(newIngredientQty) } as Ingredient
+                                ]
+                              });
+                              setNewIngredientId('');
+                              setNewIngredientQty('');
+                            }
+                          }}
+                          className="h-12 w-12 flex items-center justify-center rounded-xl bg-primary/20 text-primary hover:bg-primary hover:text-black transition-colors shrink-0"
+                        >
+                          <Plus className="w-5 h-5" />
+                        </Button>
+                      </div>
+                    </div>
                   </div>
+
+                  {/* Modifiers & Customization Groups */}
+                  <div className="mt-8 space-y-4 pt-8 border-t border-dashed border-white/10 w-full lg:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-black uppercase text-white tracking-widest">Modifiers & Options</h4>
+                        <p className="text-[10px] font-bold text-neutral-500">Create customizable choices for this product</p>
+                      </div>
+                      <Button 
+                         type="button" 
+                         onClick={() => {
+                             const newGroups = [...(editForm.optionGroups || [])];
+                             newGroups.push({ id: `group-${Date.now()}`, name: '', required: false, multiSelect: true, options: [] });
+                             setEditForm({ ...editForm, optionGroups: newGroups });
+                         }}
+                         className="h-10 px-4 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-black transition-colors text-[10px] font-black uppercase tracking-widest"
+                      >
+                          <Plus className="w-4 h-4 mr-2" /> Add Group
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-6">
+                      {editForm.optionGroups?.map((group, groupIdx) => (
+                         <div key={group.id} className="bg-black/40 border border-white/5 hover:border-white/10 transition-colors rounded-3xl p-5 lg:p-6 space-y-6">
+                            {/* Group Header */}
+                            <div className="flex flex-col lg:flex-row lg:items-end gap-4 lg:gap-6">
+                               <div className="flex-1 relative">
+                                  <label className="text-[10px] font-black uppercase tracking-widest text-primary absolute -top-2 left-4 bg-[#0A0A0A] px-2">Group Name</label>
+                                  <input 
+                                     type="text" 
+                                     value={group.name} 
+                                     onChange={(e) => {
+                                         const newGroups = [...(editForm.optionGroups || [])];
+                                         newGroups[groupIdx].name = e.target.value;
+                                         setEditForm({ ...editForm, optionGroups: newGroups });
+                                     }}
+                                     className="w-full h-14 px-5 bg-transparent border border-white/20 rounded-2xl text-lg font-black text-white focus:border-primary outline-none transition-colors italic"
+                                     placeholder="e.g. Choose Size, Extra Toppings"
+                                  />
+                               </div>
+                               <div className="flex items-center gap-6 bg-white/5 h-14 px-6 rounded-2xl border border-white/5">
+                                   <label className="flex items-center gap-3 cursor-pointer group">
+                                       <div className={`w-5 h-5 rounded flex items-center justify-center transition-colors ${group.required ? 'bg-primary' : 'bg-black/50 border border-white/20 group-hover:border-primary/50'}`}>
+                                           {group.required && <Check className="w-3 h-3 text-black font-bold" />}
+                                       </div>
+                                       <input type="checkbox" className="hidden" checked={group.required} onChange={(e) => {
+                                           const newGroups = [...(editForm.optionGroups || [])];
+                                           newGroups[groupIdx].required = e.target.checked;
+                                           setEditForm({ ...editForm, optionGroups: newGroups });
+                                       }} />
+                                       <span className="text-xs font-black text-white uppercase tracking-widest">Required</span>
+                                   </label>
+                                   <label className="flex items-center gap-3 cursor-pointer group">
+                                       <div className={`w-5 h-5 rounded flex items-center justify-center transition-colors ${group.multiSelect ? 'bg-primary' : 'bg-black/50 border border-white/20 group-hover:border-primary/50'}`}>
+                                           {group.multiSelect && <Check className="w-3 h-3 text-black font-bold" />}
+                                       </div>
+                                       <input type="checkbox" className="hidden" checked={group.multiSelect} onChange={(e) => {
+                                           const newGroups = [...(editForm.optionGroups || [])];
+                                           newGroups[groupIdx].multiSelect = e.target.checked;
+                                           setEditForm({ ...editForm, optionGroups: newGroups });
+                                       }} />
+                                       <span className="text-xs font-black text-white uppercase tracking-widest">Multi Select</span>
+                                   </label>
+                               </div>
+                               <button type="button" onClick={() => {
+                                   const newGroups = [...(editForm.optionGroups || [])];
+                                   newGroups.splice(groupIdx, 1);
+                                   setEditForm({ ...editForm, optionGroups: newGroups });
+                               }} className="w-14 h-14 flex items-center justify-center bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white rounded-2xl transition-all border border-rose-500/20 shrink-0">
+                                   <Trash2 className="w-5 h-5" />
+                               </button>
+                            </div>
+
+                            {/* Options List */}
+                            <div className="space-y-3 lg:pl-6 lg:border-l-2 lg:border-white/5">
+                               {group.options.map((opt, optIdx) => (
+                                   <div key={opt.id} className="flex flex-col sm:flex-row gap-3 items-center bg-white/[0.03] hover:bg-white/[0.05] transition-colors p-2 pr-4 rounded-2xl border border-white/5">
+                                       <div className="w-full sm:w-12 h-12 flex items-center justify-center bg-black/30 rounded-xl text-neutral-500 shrink-0 border border-white/5">
+                                           <Layers className="w-4 h-4" />
+                                       </div>
+                                       <div className="w-full sm:flex-1 relative">
+                                           <input type="text" value={opt.name} onChange={(e) => {
+                                               const newGroups = [...(editForm.optionGroups || [])];
+                                               newGroups[groupIdx].options[optIdx].name = e.target.value;
+                                               setEditForm({ ...editForm, optionGroups: newGroups });
+                                           }} className="w-full h-12 px-4 bg-black/40 border border-white/10 rounded-xl text-sm font-bold text-white focus:border-primary outline-none" placeholder="Option Name (e.g. Large)" />
+                                       </div>
+                                       <div className="w-full sm:w-32 relative">
+                                           <span className="absolute left-4 top-1/2 -translate-y-1/2 text-primary font-bold text-sm">+</span>
+                                           <input type="number" value={opt.priceModifier} onChange={(e) => {
+                                               const newGroups = [...(editForm.optionGroups || [])];
+                                               newGroups[groupIdx].options[optIdx].priceModifier = Number(e.target.value);
+                                               setEditForm({ ...editForm, optionGroups: newGroups });
+                                           }} className="w-full h-12 pl-8 pr-4 bg-black/40 border border-white/10 rounded-xl text-sm font-bold text-white focus:border-primary outline-none tabular-nums" placeholder="0.00" />
+                                       </div>
+                                       <div className="w-full sm:w-64 relative">
+                                          <select value={opt.ingredient_id || ''} onChange={(e) => {
+                                               const newGroups = [...(editForm.optionGroups || [])];
+                                               newGroups[groupIdx].options[optIdx].ingredient_id = e.target.value;
+                                               if (e.target.value && !newGroups[groupIdx].options[optIdx].name) {
+                                                   const ing = availableIngredients.find(i => i.id === e.target.value);
+                                                   if (ing) newGroups[groupIdx].options[optIdx].name = ing.name;
+                                               }
+                                               setEditForm({ ...editForm, optionGroups: newGroups });
+                                          }} className="w-full h-12 px-4 bg-black/40 border border-white/10 rounded-xl text-xs font-bold text-white focus:border-primary outline-none appearance-none">
+                                              <option value="">No Inventory Link</option>
+                                              {availableIngredients.map(ing => (
+                                                  <option key={ing.id} value={ing.id}>Link to: {ing.name}</option>
+                                              ))}
+                                          </select>
+                                          <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-500">▼</div>
+                                       </div>
+                                       <button type="button" onClick={() => {
+                                           const newGroups = [...(editForm.optionGroups || [])];
+                                           newGroups[groupIdx].options.splice(optIdx, 1);
+                                           setEditForm({ ...editForm, optionGroups: newGroups });
+                                       }} className="w-full sm:w-12 h-12 flex items-center justify-center text-neutral-500 hover:bg-rose-500/20 hover:text-rose-500 rounded-xl transition-colors border border-transparent hover:border-rose-500/20">
+                                           <X className="w-4 h-4" />
+                                       </button>
+                                   </div>
+                               ))}
+                               <Button type="button" variant="outline" onClick={() => {
+                                   const newGroups = [...(editForm.optionGroups || [])];
+                                   newGroups[groupIdx].options.push({ id: `opt-${Date.now()}`, name: '', priceModifier: 0 });
+                                   setEditForm({ ...editForm, optionGroups: newGroups });
+                               }} className="h-12 w-full border-dashed border-2 border-white/10 text-neutral-400 hover:border-primary/50 hover:text-primary transition-all rounded-2xl font-bold text-[10px] uppercase tracking-widest bg-black/20">
+                                   + Add Option to {group.name || 'Group'}
+                               </Button>
+                            </div>
+                         </div>
+                      ))}
+                    </div>
+                </div>
                 </div>
 
                 <div className="mt-10 lg:mt-16 flex flex-col sm:flex-row items-center justify-end gap-4 lg:gap-6 pt-8 lg:pt-10 border-t border-dashed border-white/10">
-                  <Button variant="ghost" size="lg" onClick={() => setIsEditing(null)} className="w-full sm:w-auto px-10 h-14 lg:h-16 rounded-xl lg:rounded-2xl font-black uppercase tracking-widest text-[10px] text-neutral-500 hover:text-white transition-all">
+                  <Button variant="ghost" size="lg" onClick={() => { setIsEditing(null); setSelectedImage(null); setGalleryImages([]); }} className="w-full sm:w-auto px-10 h-14 lg:h-16 rounded-xl lg:rounded-2xl font-black uppercase tracking-widest text-[10px] text-neutral-500 hover:text-white transition-all">
                     {t('manage.cancel') || 'CANCEL'}
                   </Button>
                   <Button variant="primary" size="lg" onClick={handleSave} className="w-full sm:w-auto h-14 lg:h-16 px-10 lg:px-12 rounded-xl lg:rounded-2xl font-black uppercase tracking-widest text-[10px] lg:text-xs gap-3 shadow-2xl shadow-primary/20 italic">
@@ -294,7 +590,11 @@ export function Products() {
                     <Card variant="obsidian" hover className="h-[420px] lg:h-[460px] flex flex-col group overflow-visible border-white/5 bg-white/[0.02]">
                       <CardContent className="p-6 lg:p-8 flex-1 flex flex-col text-start">
                         <div className="aspect-[4/3] w-full rounded-2xl bg-neutral-900 border border-white/5 relative overflow-hidden flex items-center justify-center mb-6">
-                          <ImageIcon className="w-10 lg:w-12 h-10 lg:h-12 text-neutral-800 transform transition-transform group-hover:scale-125 group-hover:rotate-6 duration-700" />
+                          {product.image ? (
+                              <img src={product.image} alt={product.name} className="w-full h-full object-cover transform transition-transform group-hover:scale-110 duration-700" />
+                          ) : (
+                              <ImageIcon className="w-10 lg:w-12 h-10 lg:h-12 text-neutral-800 transform transition-transform group-hover:scale-125 group-hover:rotate-6 duration-700" />
+                          )}
                           <div className={`absolute top-4 ${direction === 'rtl' ? 'left-4' : 'right-4'}`}>
                             <Badge variant={product.status === 'active' || product.is_available ? 'success' : 'danger'} className="text-[8px] lg:text-[10px] font-black italic shadow-lg">
                               {(product.status || (product.is_available ? 'active' : 'inactive'))?.toUpperCase() || 'UNKNOWN'}

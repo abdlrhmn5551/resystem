@@ -72,13 +72,40 @@ export const apiServices = {
         },
         accept: async (id: string) => apiClient.post(`/pos/orders/${id}/accept`),
         reject: async (id: string) => apiClient.post(`/pos/orders/${id}/reject`),
+        status: async (id: string, status: string) => apiClient.post(`/pos/orders/${id}/status`, { status }),
     },
     cashDrawer: {
+        start: async (data: any) => {
+            const response = await apiClient.post('/cash-drawer/start', data);
+            return response.data.data;
+        },
         status: async () => {
             const response = await apiClient.get('/cash-drawer/status');
             return response.data.data;
         },
         withdraw: async (data: any) => apiClient.post('/cash-drawer/withdraw', data),
+    },
+    shifts: {
+        start: async (data: any) => {
+            const response = await apiClient.post('/shifts/start', data);
+            return response.data.data;
+        },
+        end: async (data: any) => {
+            const response = await apiClient.post('/shifts/end', data);
+            return response.data.data;
+        },
+        current: async () => {
+            const response = await apiClient.get('/shifts/current');
+            return response.data.data;
+        },
+        history: async () => {
+            const response = await apiClient.get('/shifts/history');
+            return response.data.data;
+        },
+        dashboard: async () => {
+            const response = await apiClient.get('/dashboard/shifts');
+            return response.data.data;
+        }
     },
     healthCheck: async () => apiClient.get('/up') // Laravel 11/12 default health check
 };
